@@ -3,8 +3,8 @@
 This repository benchmarks commands from multiple projects with
 [hyperfine](https://github.com/sharkdp/hyperfine). Projects live under
 `projects/` and declare their commands in either an in-project
-`benchmark.conf` or an adjacent `projects/<name>.benchmark.conf` for sources
-managed as Git submodules.
+`benchmark.conf` or an adjacent `projects/<name>.benchmark.conf` when project
+sources are downloaded during first-time setup.
 
 ## Prerequisites
 
@@ -74,8 +74,9 @@ results are intentionally ignored by Git.
 
 Create `projects/<name>/benchmark.conf` with parallel Bash arrays. Preparation
 runs before each warmup and measured invocation and is not included in timing.
-For a project stored as a Git submodule, create the manifest beside it as
-`projects/<name>.benchmark.conf` so the submodule checkout remains clean.
+An adjacent manifest may define `BENCHMARK_SETUP_COMMAND` as a Bash array. The
+suite runs that command before checking for the project directory, allowing it
+to download pinned source on first use.
 
 ```bash
 BENCHMARK_NAMES=("tests" "package")
@@ -106,9 +107,10 @@ time:
 ./mvnw native:compile -Pnative
 ```
 
-The `envoy` project is pinned to Envoy `v1.39.0` as a Git submodule. It builds
-the optimized static Envoy executable with Bazel, preceded by `bazel clean`
-outside the measured time:
+On first use, the `envoy` project downloads the source archive for Envoy
+`v1.39.0` into the ignored `projects/envoy/` directory. It builds the optimized
+static Envoy executable with Bazel, preceded by `bazel clean` outside the
+measured time:
 
 ```sh
 bazel build -c opt //source/exe:envoy-static

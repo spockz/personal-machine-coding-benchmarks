@@ -230,11 +230,22 @@ run_project() {
   local project=$1 cli_warmup=$2 cli_runs=$3 project_dir manifest warmup runs output command_output merged_output
   project_dir="$PROJECTS_ROOT/$project"
   manifest=$(project_manifest "$project") || { echo "error: unknown project '$project'" >&2; return 1; }
-  [[ -d $project_dir ]] || { echo "error: project directory is missing: $project_dir" >&2; return 1; }
 
-  unset BENCHMARK_NAMES BENCHMARK_COMMANDS BENCHMARK_PREPARE BENCHMARK_WARMUP BENCHMARK_RUNS
+  unset BENCHMARK_NAMES BENCHMARK_COMMANDS BENCHMARK_PREPARE BENCHMARK_WARMUP BENCHMARK_RUNS BENCHMARK_SETUP_COMMAND
   # shellcheck source=/dev/null
   source "$manifest"
+  if declare -p BENCHMARK_SETUP_COMMAND >/dev/null 2>&1; then
+    declare -p BENCHMARK_SETUP_COMMAND 2>/dev/null | grep -q '^declare -a' || {
+      echo "error: BENCHMARK_SETUP_COMMAND in $manifest must be an indexed array" >&2
+      return 1
+    }
+    (( ${#BENCHMARK_SETUP_COMMAND[@]} > 0 )) || {
+      echo "error: BENCHMARK_SETUP_COMMAND in $manifest is empty" >&2
+      return 1
+    }
+    "${BENCHMARK_SETUP_COMMAND[@]}" || return 1
+  fi
+  [[ -d $project_dir ]] || { echo "error: project directory is missing: $project_dir" >&2; return 1; }
   declare -p BENCHMARK_NAMES >/dev/null 2>&1 || { echo "error: $manifest does not define BENCHMARK_NAMES" >&2; return 1; }
   declare -p BENCHMARK_COMMANDS >/dev/null 2>&1 || { echo "error: $manifest does not define BENCHMARK_COMMANDS" >&2; return 1; }
   (( ${#BENCHMARK_NAMES[@]} > 0 )) || { echo "error: $project has no benchmark commands" >&2; return 1; }

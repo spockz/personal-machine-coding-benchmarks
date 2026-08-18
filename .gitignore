@@ -2,3 +2,4 @@
 !/results/.gitkeep
 /target/
 /projects/*/target/
+/projects/envoy/
