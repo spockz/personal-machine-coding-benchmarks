@@ -88,6 +88,9 @@ BENCHMARK_RUNS=10                 # optional
 CLI timing values override project values, which override suite defaults. The
 generated report selects the lowest mean independently for every machine and
 command; the table identifies the source run for each displayed bar.
+Commands are benchmarked independently. If a command or its preparation step
+fails, the suite warns, omits that command's measurement, and continues with
+the remaining commands and projects.
 
 ## Configured benchmarks
 

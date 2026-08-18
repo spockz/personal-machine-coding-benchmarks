@@ -227,7 +227,7 @@ write_metadata() {
 }
 
 run_project() {
-  local project=$1 cli_warmup=$2 cli_runs=$3 project_dir manifest warmup runs output
+  local project=$1 cli_warmup=$2 cli_runs=$3 project_dir manifest warmup runs output command_output merged_output
   project_dir="$PROJECTS_ROOT/$project"
   manifest=$(project_manifest "$project") || { echo "error: unknown project '$project'" >&2; return 1; }
   [[ -d $project_dir ]] || { echo "error: project directory is missing: $project_dir" >&2; return 1; }
@@ -245,17 +245,27 @@ run_project() {
   positive_integer "$warmup" || { echo "error: warmup must be a positive integer" >&2; return 1; }
   positive_integer "$runs" || { echo "error: runs must be a positive integer" >&2; return 1; }
 
-  local args=(--warmup "$warmup" --runs "$runs" --style basic)
-  [[ -z ${BENCHMARK_PREPARE:-} ]] || args+=(--prepare "$BENCHMARK_PREPARE")
+  jq -n '{results: []}' > "$RUN_DIRECTORY/$project.json"
+  output="$RUN_DIRECTORY/$project.json"
+
   local index
   for index in "${!BENCHMARK_NAMES[@]}"; do
+    local args=(--warmup "$warmup" --runs "$runs" --style basic)
+    [[ -z ${BENCHMARK_PREPARE:-} ]] || args+=(--prepare "$BENCHMARK_PREPARE")
     args+=(--command-name "${BENCHMARK_NAMES[$index]}" "${BENCHMARK_COMMANDS[$index]}")
-  done
-  output="$RUN_DIRECTORY/$project.json"
-  args+=(--export-json "$output")
+    command_output="$RUN_DIRECTORY/.${project}-${index}.json"
+    merged_output="$RUN_DIRECTORY/.${project}-${index}-merged.json"
+    args+=(--export-json "$command_output")
 
-  echo "Benchmarking $project (${#BENCHMARK_NAMES[@]} commands)..."
-  (cd "$project_dir" && hyperfine "${args[@]}")
+    echo "Benchmarking $project: ${BENCHMARK_NAMES[$index]}"
+    if (cd "$project_dir" && hyperfine "${args[@]}"); then
+      jq -s '{results: (.[0].results + .[1].results)}' "$output" "$command_output" > "$merged_output"
+      mv "$merged_output" "$output"
+    else
+      echo "warning: benchmark failed and will be omitted: $project/${BENCHMARK_NAMES[$index]}" >&2
+    fi
+    rm -f "$command_output" "$merged_output"
+  done
 }
 
 command=${1:-run}
