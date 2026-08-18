@@ -1,0 +1,3 @@
+[submodule "projects/envoy"]
+	path = projects/envoy
+	url = https://github.com/envoyproxy/envoy.git
